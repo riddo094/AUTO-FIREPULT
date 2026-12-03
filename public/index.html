@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Auto Fire Pult — Dashboard Pemadam Api</title>
+<style>
+  :root{--bg:#0d1117;--card:#161b22;--line:#252c36;--txt:#e6edf3;--mut:#8b949e;
+        --ok:#3fb950;--warn:#d29922;--bad:#f85149;--blue:#388bfd}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,Segoe UI,sans-serif}
+  header{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--line)}
+  h1{margin:0;font-size:20px;letter-spacing:.5px}
+  h1 small{color:var(--mut);font-weight:400;font-size:13px;margin-left:8px}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:99px;border:1px solid var(--line);font-size:13px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--mut)}
+  .on .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .off .dot{background:var(--bad)}
+  main{max-width:1100px;margin:0 auto;padding:24px;display:grid;gap:16px;grid-template-columns:repeat(12,1fr)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+  .card h2{margin:0 0 12px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--mut);font-weight:600}
+  .c3{grid-column:span 3}.c4{grid-column:span 4}.c6{grid-column:span 6}.c8{grid-column:span 8}.c12{grid-column:span 12}
+  @media(max-width:800px){.c3,.c4,.c6,.c8{grid-column:span 12}}
+  .big{font-size:34px;font-weight:700;line-height:1.1}
+  .sub{color:var(--mut);font-size:13px;margin-top:4px}
+  .ready{color:var(--ok)}.empty{color:var(--warn)}.flame{color:var(--bad)}
+  .alert{grid-column:span 12;display:none;background:#3d1214;border:1px solid var(--bad);color:#ffb3ad;
+         border-radius:12px;padding:14px 18px;font-weight:600;animation:pulse 1s infinite}
+  @keyframes pulse{50%{background:#5a1a1d}}
+  .btns{display:flex;gap:10px;flex-wrap:wrap}
+  button{flex:1;min-width:110px;padding:14px;border:0;border-radius:10px;font-size:15px;font-weight:600;color:#fff;cursor:pointer}
+  button:active{transform:scale(.97)}
+  .b-rl{background:#1f6feb}.b-fi{background:#da3633}.b-au{background:#238636}
+  input{background:#0d1117;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:9px 12px;width:200px;font-size:14px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .hint{color:var(--mut);font-size:12px;margin-top:8px}
+  #log{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+  #log li{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+  #log time{color:var(--mut);font-variant-numeric:tabular-nums;min-width:70px}
+  .k-flame{color:var(--bad)}.k-fire{color:var(--warn)}.k-info{color:var(--txt)}
+  canvas{width:100%;height:110px;display:block}
+  .flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+  .flow span{background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+  .flow i{color:var(--mut);font-style:normal}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔥 Auto Fire Pult <small>Dashboard pemadam api otomatis</small></h1>
+  <div id="conn" class="pill"><span class="dot"></span><span id="connTxt">Menunggu data…</span></div>
+</header>
+
+<main>
+  <div id="alert" class="alert">🔥 API TERDETEKSI — Auto Fire Pult bereaksi!</div>
+
+  <div class="card c3"><h2>Status Pegas</h2>
+    <div id="state" class="big">—</div><div class="sub" id="stateSub">READY = siap tembak</div></div>
+  <div class="card c3"><h2>Deteksi Api</h2>
+    <div id="flame" class="big">—</div><div class="sub">dari ESP32-CAM</div></div>
+  <div class="card c3"><h2>Total Tembakan</h2>
+    <div id="count" class="big">0</div><div class="sub">sejak ESP32 menyala</div></div>
+  <div class="card c3"><h2>Uptime</h2>
+    <div id="up" class="big">—</div><div class="sub" id="auto">Mode auto: —</div></div>
+
+  <div class="card c8"><h2>Riwayat (deteksi api &amp; kesiapan)</h2>
+    <canvas id="chart" width="700" height="110"></canvas>
+    <div class="sub"><span style="color:var(--bad)">■</span> api &nbsp; <span style="color:var(--ok)">■</span> siap tembak</div></div>
+
+  <div class="card c4"><h2>Alur Sistem</h2>
+    <div class="flow"><span>📷 ESP32-CAM</span><i>→ UART "FLAME" →</i><span>⚙️ ESP32 utama</span><i>→</i><span>Stepper FIRE</span><i>→</i><span>🌐 Dashboard</span></div>
+    <div class="hint">Kamera menghitung rasio piksel api, 3 frame berturut-turut memicu tembakan (cooldown 20 dtk).</div></div>
+
+  <div class="card c6"><h2>Kamera Deteksi Api</h2>
+    <div class="row"><input id="camip" placeholder="IP kamera, mis. 192.168.1.20">
+      <button style="flex:0;padding:9px 14px;background:#30363d" onclick="saveCam()">Hubungkan</button></div>
+    <img id="cam" alt="Belum terhubung" style="width:100%;border-radius:8px;background:#000;min-height:160px;image-rendering:pixelated">
+    <div class="hint" id="camMsg">IP kamera tampil di Serial Monitor ESP32-CAM ("Kamera web: http://...").</div></div>
+
+  <div class="card c6"><h2>Kontrol Manual</h2>
+    <div class="row"><input id="ip" placeholder="IP ESP32, mis. 192.168.4.1">
+      <button style="flex:0;padding:9px 14px;background:#30363d" onclick="saveIp()">Simpan</button></div>
+    <div class="btns">
+      <button class="b-rl" onclick="cmd('reload')">RELOAD</button>
+      <button class="b-fi" onclick="if(confirm('Tembak sekarang?'))cmd('fire')">FIRE</button>
+      <button class="b-au" onclick="cmd('auto')">AUTO ON/OFF</button>
+    </div>
+    <div class="hint" id="cmdMsg">Tersambung ke WiFi ESP32 "AutoFirePult-ESP" (192.168.4.1) atau IP dari router. Perintah dikirim langsung ke ESP32.</div></div>
+
+  <div class="card c6"><h2>Log Kejadian</h2>
+    <ul id="log"><li><time>—</time><span>Belum ada kejadian</span></li></ul></div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmtT = s => new Date(s*1000).toLocaleTimeString('id-ID');
+const fmtUp = s => { const h=Math.floor(s/3600), m=Math.floor(s%3600/60); return h? h+'j '+m+'m' : m+'m '+(s%60)+'d'; };
+$('ip').value = localStorage.getItem('esp_ip') || '';
+
+let camTimer=null;
+function saveCam(){ localStorage.setItem('cam_ip',$('camip').value.trim()); startCam(); }
+function startCam(){
+  clearInterval(camTimer);
+  const ip=localStorage.getItem('cam_ip'); if(!ip) return;
+  const img=$('cam');
+  const load=()=>{ img.src='http://'+ip+'/snapshot.jpg?'+Date.now(); };
+  img.onerror=()=>$('camMsg').textContent='Kamera tidak terjangkau di '+ip+' (cek WiFi & IP).';
+  img.onload=()=>$('camMsg').textContent='Terhubung ke '+ip+' (snapshot ±1 dtk).';
+  load(); camTimer=setInterval(load,1000);
+}
+$('camip').value=localStorage.getItem('cam_ip')||''; startCam();
+
+function saveIp(){ localStorage.setItem('esp_ip', $('ip').value.trim()); $('cmdMsg').textContent='IP disimpan.'; }
+function cmd(c){
+  const ip = $('ip').value.trim();
+  if(!ip){ $('cmdMsg').textContent='Isi IP ESP32 dulu.'; return; }
+  // no-cors: perintah terkirim, respons tidak bisa dibaca (ESP32 tidak mengirim header CORS)
+  fetch('http://'+ip+'/'+c, {mode:'no-cors'})
+    .then(()=>$('cmdMsg').textContent='Perintah '+c.toUpperCase()+' dikirim '+new Date().toLocaleTimeString('id-ID'))
+    .catch(()=>$('cmdMsg').textContent='Gagal menghubungi '+ip);
+}
+
+function draw(h){
+  const c=$('chart'), x=c.getContext('2d'), W=c.width, H=c.height;
+  x.clearRect(0,0,W,H);
+  if(h.length<2) return;
+  const t0=h[0].t, t1=h[h.length-1].t||t0+1, px=t=>(t-t0)/(t1-t0||1)*(W-4)+2;
+  [['ready','#3fb950',22],['flame','#f85149',0]].forEach(([k,col,off])=>{
+    x.beginPath(); x.strokeStyle=col; x.lineWidth=2;
+    h.forEach((p,i)=>{ const X=px(p.t), Y=H-12-off-p[k]*(H/2-14); i?x.lineTo(X,Y):x.moveTo(X,Y); });
+    x.stroke();
+  });
+}
+
+async function tick(){
+  try{
+    const r = await (await fetch('/api/status')).json();
+    const s = r.status, age = s.last_seen ? r.now - s.last_seen : null;
+    const online = age !== null && age < 15;
+    $('conn').className = 'pill ' + (online?'on':'off');
+    $('connTxt').textContent = s.last_seen===null ? 'Menunggu data ESP32…' : online ? 'ESP32 online' : 'ESP32 offline ('+Math.round(age)+' dtk)';
+
+    const ready = s.state==='READY';
+    $('state').textContent = s.state; $('state').className='big '+(ready?'ready':'empty');
+    $('flame').textContent = s.flame ? 'API!' : 'Aman'; $('flame').className='big '+(s.flame?'flame':'ready');
+    $('count').textContent = s.fire_count;
+    $('up').textContent = fmtUp(s.uptime_s||0);
+    $('auto').textContent = 'Mode auto: ' + (s.auto===null?'—':s.auto?'ON':'OFF');
+    $('alert').style.display = s.flame ? 'block':'none';
+
+    if(r.events.length) $('log').innerHTML = r.events.map(e=>
+      `<li><time>${fmtT(e.t)}</time><span class="k-${e.kind}">${e.msg}</span></li>`).join('');
+    draw(r.history);
+  }catch(e){
+    $('conn').className='pill off'; $('connTxt').textContent='Server dashboard tidak terjangkau';
+  }
+}
+if(location.protocol==='https:'){
+  $('camMsg').textContent='Kamera & kontrol manual butuh HTTP lokal: buka dashboard via python local/server.py (http://localhost:8000). Di Vercel (HTTPS) browser memblokirnya.';
+}
+tick(); setInterval(tick, 2000);
+</script>
+</body>
+</html>
