@@ -74,7 +74,7 @@
     <div class="row"><input id="camip" placeholder="IP kamera, mis. 192.168.1.20">
       <button style="flex:0;padding:9px 14px;background:#30363d" onclick="saveCam()">Hubungkan</button></div>
     <img id="cam" alt="Belum terhubung" style="width:100%;border-radius:8px;background:#000;min-height:160px;image-rendering:pixelated">
-    <div class="hint" id="camMsg">IP kamera tampil di Serial Monitor ESP32-CAM ("Kamera web: http://...").</div></div>
+    <div class="hint" id="camMsg">IP kamera (BUKAN IP ESP32 utama) tampil di Serial Monitor kamera: "Open: http://...".</div></div>
 
   <div class="card c6"><h2>Kontrol Manual</h2>
     <div class="row"><input id="ip" placeholder="IP ESP32, mis. 192.168.4.1">
@@ -102,7 +102,7 @@ function startCam(){
   clearInterval(camTimer);
   const ip=localStorage.getItem('cam_ip'); if(!ip) return;
   const img=$('cam');
-  const load=()=>{ img.src='http://'+ip+'/snapshot.jpg?'+Date.now(); };
+  const load=()=>{ img.src='http://'+ip+'/capture?'+Date.now(); };
   img.onerror=()=>$('camMsg').textContent='Kamera tidak terjangkau di '+ip+' (cek WiFi & IP).';
   img.onload=()=>$('camMsg').textContent='Terhubung ke '+ip+' (snapshot ±1 dtk).';
   load(); camTimer=setInterval(load,1000);

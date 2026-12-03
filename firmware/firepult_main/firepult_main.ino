@@ -54,7 +54,8 @@ void moveSteps(long steps, int dir, int delayUs) {
 }
 
 void report() {
-  if (strlen(DASH_URL) == 0 || WiFi.status() != WL_CONNECTED) return;
+  if (strlen(DASH_URL) == 0) { Serial.println("Lapor dilewati: DASH_URL kosong di secrets.h"); return; }
+  if (WiFi.status() != WL_CONNECTED) { Serial.println("Lapor dilewati: WiFi belum terhubung"); return; }
   HTTPClient http;
   WiFiClientSecure secure;
   http.setTimeout(3000);
@@ -67,7 +68,10 @@ void report() {
                 ",\"flame\":" + (flameDetected ? "true" : "false") +
                 ",\"fire_count\":" + fireCount +
                 ",\"uptime_s\":" + (millis() / 1000) + "}";
-  http.POST(body);
+  int code = http.POST(body);
+  Serial.print("Lapor dashboard -> ");
+  if (code > 0) Serial.println(code);                       // 200 = sukses, 401 = DASH_KEY salah
+  else Serial.println(http.errorToString(code));            // gagal koneksi/TLS
   http.end();
 }
 
